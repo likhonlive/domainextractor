@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>URL → Domain Extractor (Line-by-line)</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <style>
+    body { font-family: Arial, sans-serif; margin: 40px; background:#f9f9f9; color:#111; }
+    h2 { margin: 0 0 12px; }
+    textarea, pre {
+      width: 100%; box-sizing: border-box; padding: 10px; margin-top: 10px;
+      font-size: 16px; border: 1px solid #ddd; border-radius: 8px; background:#fff;
+    }
+    textarea { min-height: 160px; resize: vertical; }
+    .btns { margin-top: 10px; display: flex; gap: 10px; flex-wrap: wrap; }
+    button {
+      padding: 10px 16px; font-size: 16px; cursor: pointer;
+      border: 1px solid #ddd; border-radius: 999px; background:#fff;
+    }
+    button:hover { background:#f1f1f3; }
+    pre { background:#f0f2f5; min-height: 120px; white-space: pre-wrap; }
+    .hint { font-size: 12px; color:#555; margin-top: 6px; }
+  </style>
+</head>
+<body>
+  <h2>URL → Domain Extractor</h2>
+
+  <label for="urlInput">Enter URLs (one per line). Supports <code>https://</code>, <code>http://</code>, <code>www.</code>, or bare domains like <code>bio.site/w78gamecombr</code></label>
+  <textarea id="urlInput" placeholder="https://example.com/page
+http://sub.domain.org/abc
+www.mysite.net/path
+bio.site/w78gamecombr
+https://chanylib.ru/ru/forum/user/9063/
+http://fort-raevskiy.ru/community/profile/u888vipcomph/"></textarea>
+
+  <div class="btns">
+    <button onclick="extractDomains()">Extract Domains</button>
+    <button onclick="copyOutput()">Copy Output</button>
+    <button onclick="resetFields()">Reset</button>
+  </div>
+
+  <div class="hint">Output is one domain per line (Excel-friendly). Invalid lines are shown as “Invalid URL: …”.</div>
+
+  <h3 style="margin-top:16px;">Extracted Domains</h3>
+  <pre id="output"></pre>
+
+  <script>
+    function sanitizeLine(s) {
+      if (!s) return "";
+      try { s = s.normalize('NFKC'); } catch {}
+      return s
+        .replace(/\uFEFF/g, '')
+        .replace(/[\u200B-\u200D\u2060]/g, '')
+        .replace(/\u00A0/g, ' ')
+        .replace(/[\x00-\x09\x0B-\x1F\x7F-\x9F]/g, '')
+        .trim();
+    }
+
+    function prepareUrlFromLine(line) {
+      const raw = sanitizeLine(line);
+      if (!raw) return { ok:false, raw, candidate:null };
+
+      if (/^https?:\/\//i.test(raw)) {
+        return { ok:true, raw, candidate: raw };
+      }
+      if (/^www\./i.test(raw)) {
+        return { ok:true, raw, candidate: 'http://' + raw };
+      }
+      // New rule: bare domains like bio.site/path
+      if (/^[a-z0-9-]+(\.[a-z0-9-]+)+/i.test(raw)) {
+        return { ok:true, raw, candidate: 'http://' + raw };
+      }
+      return { ok:false, raw, candidate:null };
+    }
+
+    function toDomain(candidate) {
+      try {
+        const u = new URL(candidate);
+        let h = (u.hostname || '').toLowerCase();
+        if (h.startsWith('www.')) h = h.slice(4);
+        return h || null;
+      } catch {
+        return null;
+      }
+    }
+
+    function extractDomains() {
+      const input = document.getElementById('urlInput').value || '';
+      const lines = input.split(/\r?\n/);
+      const out = [];
+
+      for (const line of lines) {
+        const prep = prepareUrlFromLine(line);
+        if (prep.ok && prep.candidate) {
+          const d = toDomain(prep.candidate);
+          out.push(d ? d : `Invalid URL: ${line}`);
+        } else {
+          if (sanitizeLine(line)) {
+            out.push(`Invalid URL: ${line}`);
+          }
+        }
+      }
+      document.getElementById('output').textContent = out.join('\n');
+    }
+
+    function copyOutput() {
+      const text = document.getElementById('output').textContent;
+      if (!text.trim()) { alert('No domains to copy!'); return; }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => alert('Output copied!'))
+          .catch(() => legacyCopy(text));
+      } else {
+        legacyCopy(text);
+      }
+    }
+
+    function legacyCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      alert('Output copied!');
+    }
+
+    function resetFields() {
+      document.getElementById('urlInput').value = '';
+      document.getElementById('output').textContent = '';
+    }
+  </script>
+</body>
+</html>
